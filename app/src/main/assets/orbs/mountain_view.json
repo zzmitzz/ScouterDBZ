@@ -1,0 +1,29 @@
+{
+  "city": "Mountain View", "country": "US", "center": { "lat": 37.3861, "lon": -122.0839 },
+  "points": [
+    { "name": "Shoreline Park Lake", "lat": 37.4312, "lon": -122.0860 },
+    { "name": "Rengstorff Park", "lat": 37.4015, "lon": -122.0980 },
+    { "name": "Cuesta Park", "lat": 37.3790, "lon": -122.0640 },
+    { "name": "Eagle Park", "lat": 37.3920, "lon": -122.0830 },
+    { "name": "Pioneer Park", "lat": 37.3880, "lon": -122.0810 },
+    { "name": "Civic Center Plaza", "lat": 37.3893, "lon": -122.0820 },
+    { "name": "Castro Street Plaza", "lat": 37.3940, "lon": -122.0790 },
+    { "name": "Stevens Creek Trail Trailhead", "lat": 37.4180, "lon": -122.0760 },
+    { "name": "Charleston Park", "lat": 37.4210, "lon": -122.0840 },
+    { "name": "Sylvan Park", "lat": 37.3885, "lon": -122.0570 },
+    { "name": "Mitchell Park", "lat": 37.4230, "lon": -122.1120 },
+    { "name": "Baylands Nature Preserve", "lat": 37.4590, "lon": -122.1060 },
+    { "name": "Lytton Plaza", "lat": 37.4440, "lon": -122.1620 },
+    { "name": "Rinconada Park", "lat": 37.4440, "lon": -122.1410 },
+    { "name": "Memorial Park Cupertino", "lat": 37.3240, "lon": -122.0420 },
+    { "name": "Ortega Park", "lat": 37.3520, "lon": -122.0170 },
+    { "name": "Las Palmas Park", "lat": 37.3560, "lon": -122.0300 },
+    { "name": "Washington Park Sunnyvale", "lat": 37.3780, "lon": -122.0310 },
+    { "name": "Baylands Park Sunnyvale", "lat": 37.4140, "lon": -121.9960 },
+    { "name": "Vasona Lake Park", "lat": 37.2440, "lon": -121.9700 },
+    { "name": "Guadalupe River Park", "lat": 37.3390, "lon": -121.9020 },
+    { "name": "Plaza de Cesar Chavez", "lat": 37.3330, "lon": -121.8900 },
+    { "name": "Redwood City Courthouse Square", "lat": 37.4860, "lon": -122.2290 },
+    { "name": "Half Moon Bay State Beach", "lat": 37.4660, "lon": -122.4440 }
+  ]
+}
