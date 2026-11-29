@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,9 +49,11 @@ fun PanelCard(modifier: Modifier = Modifier, accent: Color = NavyLine, onClick: 
             .background(NavyPanel)
             .border(if (accent == NavyLine) 1.dp else 1.5.dp, accent.copy(alpha = if (accent == NavyLine) 1f else 0.8f), CardShape)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(16.dp),
-        content = content
-    )
+            .padding(16.dp)
+    ) {
+        // Panels sit on a dark navy background: default text must be light, not Material's black.
+        CompositionLocalProvider(LocalContentColor provides Cream) { content() }
+    }
 }
 
 @Composable

@@ -35,6 +35,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.dragonball.scouter.camera.sensors.Tilt
+import com.dragonball.scouter.camera.sensors.rememberTilt
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -136,13 +147,7 @@ private val safePlaceConfirmed = mutableStateOf(false)
 private const val HISTORY_SIZE = 8
 private const val HOT_METERS = 100.0
 
-// Device and hand art.
-private val Skin = Color(0xFFF7CDA4)
-private val SkinShade = Color(0xFFE2A57A)
-private val InkLine = Color(0xFF2A1C16)
-private val CaseShade = Color(0xFFD6D1C8)
-private val CaseLine = Color(0xFF2B2B35)
-private val Bezel = Color(0xFFB9BEC7)
+// Device art.
 private val ButtonRed = Color(0xFFE0302F)
 private val ButtonRedDark = Color(0xFF9E1B1B)
 private val Silver = Color(0xFFC9CED6)
@@ -155,9 +160,11 @@ private val LOCK_HINTS = listOf("", "Level 2 at rank Fighter", "Level 3 after 7 
 @Composable
 fun RadarScreen() {
     val gs by Game.state.collectAsState()
-    Column(Modifier.fillMaxSize().background(SpaceBrush)) {
-        RadarTopBar()
-        if (!gs.settings.safetyAccepted) SafetyNotice() else RadarGate()
+    CompositionLocalProvider(LocalContentColor provides Cream) {
+        Column(Modifier.fillMaxSize().background(SpaceBrush)) {
+            RadarTopBar()
+            if (!gs.settings.safetyAccepted) SafetyNotice() else RadarGate()
+        }
     }
 }
 
@@ -249,6 +256,7 @@ private fun RadarLive() {
     val cfg = Game.config.radar
     val gs by Game.state.collectAsState()
     val heading = rememberHeading()
+    val tilt = rememberTilt()
     val scope = rememberCoroutineScope()
 
     // Location: 1 Hz GPS only while this screen is composed.
@@ -347,6 +355,7 @@ private fun RadarLive() {
         // The hand-held device.
         DeviceStage(
             rangeLabel = fmtRange(range),
+            tilt = tilt,
             onRange = {
                 haptics.click()
                 if (unlocked <= 1) {
@@ -384,7 +393,7 @@ private fun RadarLive() {
         if (f != null) {
             Text(
                 "%.5f, %.5f  ±%d m  %s".format(Locale.US, f.lat, f.lon, f.accuracy.roundToInt(), if (f.mock) "MOCK" else f.provider),
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall, color = Mist,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
             )
         }
@@ -392,7 +401,7 @@ private fun RadarLive() {
         if (unlocked < ranges.size) {
             Text(
                 (unlocked until ranges.size).joinToString("  ·  ") { "${fmtRange(ranges[it])}: ${LOCK_HINTS.getOrElse(it) { "locked" }}" },
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall, color = Mist,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)
             )
         }
@@ -489,7 +498,7 @@ private fun RadarLive() {
             } else if (nearestUnclaimed != null) {
                 Text(
                     "Get within ${cfg.collectRadiusMeters.roundToInt()} m of a Dragon Ball to collect it. Nearest: ${fmtDist(nearestUnclaimed.distanceMeters)} ${compass(nearestUnclaimed.bearingDeg)}.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodyMedium, color = Mist
                 )
             } else if (f != null && claimed.size >= 7) {
                 Text("All seven Dragon Balls collected this cycle.", fontFamily = Bangers, fontSize = 20.sp, color = SaiyanGold)
@@ -526,7 +535,7 @@ private fun RadarLive() {
                         val n = all.firstOrNull()
                         Text(
                             if (n == null) "No Dragon Balls found." else "None in range. Nearest is ${fmtDist(n.distanceMeters)} away. Widen the range with the red button on the radar.",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodyMedium, color = Mist
                         )
                     }
                     inRange.forEach { ro -> OrbRow(ro) }
@@ -536,7 +545,7 @@ private fun RadarLive() {
                         Game.reportLocation("${nearest.orb.name} @ ${nearest.orb.lat},${nearest.orb.lon}")
                         Toast.makeText(context, "Thanks. We will review this spot.", Toast.LENGTH_SHORT).show()
                     }) {
-                        Text("Report this location (${nearest.orb.name})", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text("Report this location (${nearest.orb.name})", color = Mist, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -608,7 +617,7 @@ private fun OrbRow(ro: RadarOrb) {
         Spacer(Modifier.width(10.dp))
         Text(
             ro.orb.name, fontFamily = Bangers, fontSize = 18.sp, letterSpacing = 0.5.sp, maxLines = 1,
-            color = if (ro.claimed) MaterialTheme.colorScheme.onSurfaceVariant else Cream,
+            color = if (ro.claimed) Mist else Cream,
             modifier = Modifier.weight(1f)
         )
         Text(
@@ -642,145 +651,153 @@ private fun HoldButton(enabled: Boolean, stars: Int, charge: State<Float>, holdi
         }
         Text(
             "HOLD TO COLLECT", fontFamily = Bangers, fontSize = 22.sp, letterSpacing = 1.5.sp,
-            color = if (enabled) SaiyanGold else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (enabled) SaiyanGold else Mist
         )
     }
 }
 
-/** Sky backdrop plus a cartoon hand holding the classic Dragon Radar. `screen` renders the round display. */
+/**
+ * The Dragon Radar as a 3D object: extruded metal case, domed range button, metallic bezel and recessed glass,
+ * floating over a starfield. The whole device tilts with the phone (gyro), so it reads as a real thing in your hand.
+ * `screen` renders the round display.
+ */
 @Composable
-private fun DeviceStage(rangeLabel: String, onRange: () -> Unit, screen: @Composable (Modifier) -> Unit) {
+private fun DeviceStage(rangeLabel: String, tilt: State<Tilt>, onRange: () -> Unit, screen: @Composable (Modifier) -> Unit) {
+    val density = LocalDensity.current.density
     BoxWithConstraints(Modifier.fillMaxWidth().height(440.dp)) {
         val w = maxWidth
         val h = maxHeight
-        val bodyW = minOf(w * 0.72f, 300.dp)
+        val bodyW = minOf(w * 0.78f, 320.dp)
         val bodyH = bodyW * 1.04f
         val cx = w / 2
-        val cy = h * 0.52f
-        val screenD = bodyW * 0.8f
-        val screenCy = cy - bodyH * 0.03f
+        val cy = h * 0.5f
+        val screenD = bodyW * 0.78f
+        val screenCy = cy - bodyH * 0.035f
         val top = cy - bodyH / 2
-        val btnD = bodyW * 0.2f
+        val btnD = bodyW * 0.22f
+        // Backdrop (not tilted): stars and a soft green glow pooling under the device.
+        StarField(Modifier.fillMaxSize(), count = 70)
         Canvas(Modifier.fillMaxSize()) {
-            drawStage(cx.toPx(), cy.toPx(), bodyW.toPx(), bodyH.toPx(), screenCy.toPx(), screenD.toPx() / 2f, btnD.toPx() / 2f)
+            val bw = bodyW.toPx()
+            val c = Offset(cx.toPx(), (cy + bodyH * 0.53f).toPx())
+            drawOval(
+                Brush.radialGradient(listOf(RadarGreen.copy(alpha = 0.22f), Color.Transparent), c, bw * 0.6f),
+                Offset(c.x - bw * 0.6f, c.y - bw * 0.1f), Size(bw * 1.2f, bw * 0.2f)
+            )
+            drawOval(Color.Black.copy(alpha = 0.45f), Offset(c.x - bw * 0.42f, c.y - bw * 0.05f), Size(bw * 0.84f, bw * 0.1f))
         }
-        screen(Modifier.offset(x = cx - screenD / 2, y = screenCy - screenD / 2).size(screenD).clip(CircleShape))
-        // Range button: the red button on top of the radar.
-        val btnCy = top - btnD * 0.175f
         Box(
-            Modifier.offset(x = cx - btnD / 2 - 10.dp, y = btnCy - btnD / 2 - 10.dp).size(btnD + 20.dp)
-                .clip(CircleShape).clickable { onRange() }
-        )
+            Modifier.fillMaxSize().graphicsLayer {
+                val tl = tilt.value
+                rotationX = 12f - tl.y * 9f
+                rotationY = tl.x * 12f
+                cameraDistance = 10f * density
+                transformOrigin = TransformOrigin(0.5f, 0.55f)
+            }
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawDevice3D(cx.toPx(), cy.toPx(), bodyW.toPx(), bodyH.toPx(), screenCy.toPx(), screenD.toPx() / 2f, btnD.toPx() / 2f, tilt.value)
+            }
+            screen(Modifier.offset(x = cx - screenD / 2, y = screenCy - screenD / 2).size(screenD).clip(CircleShape))
+            // Range button: the red dome on top of the radar.
+            val btnCy = top - btnD * 0.2f
+            Box(
+                Modifier.offset(x = cx - btnD / 2 - 12.dp, y = btnCy - btnD / 2 - 12.dp).size(btnD + 24.dp)
+                    .clip(CircleShape).clickable { onRange() }
+                    .semantics { contentDescription = "Change radar range" }
+            )
+            // Range readout on a small LCD strip under the glass.
+            Text(
+                rangeLabel, fontFamily = Orbitron, fontSize = 13.sp, letterSpacing = 1.5.sp, color = ScreenLight, textAlign = TextAlign.Center,
+                style = TextStyle(shadow = Shadow(ScreenLight.copy(alpha = 0.8f), Offset.Zero, 8f)),
+                modifier = Modifier.offset(x = cx - 52.dp, y = screenCy + screenD / 2 + bodyH * 0.04f)
+                    .width(104.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF07140C))
+                    .border(1.dp, Color(0xFF3B4A40), RoundedCornerShape(6.dp)).padding(vertical = 3.dp)
+            )
+        }
         Text(
-            "RANGE", fontFamily = Orbitron, fontSize = 10.sp, letterSpacing = 1.5.sp, color = Navy, textAlign = TextAlign.Center,
-            modifier = Modifier.offset(x = cx - 40.dp, y = btnCy - btnD / 2 - 16.dp).width(80.dp)
-        )
-        Text(
-            rangeLabel, fontFamily = Orbitron, fontSize = 13.sp, letterSpacing = 1.sp, color = CaseLine, textAlign = TextAlign.Center,
-            modifier = Modifier.offset(x = cx - 60.dp, y = screenCy + screenD / 2 + 7.dp).width(120.dp)
+            "TAP THE RED BUTTON TO CHANGE RANGE", fontFamily = Orbitron, fontSize = 9.sp, letterSpacing = 1.sp, color = Mist.copy(alpha = 0.85f),
+            textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp)
         )
     }
 }
 
-private fun DrawScope.drawCloud(c: Offset, s: Float) {
-    val col = Color(0xFFFDFEFF)
-    drawCircle(col, s * 0.55f, Offset(c.x - s * 0.6f, c.y + s * 0.1f))
-    drawCircle(col, s * 0.78f, Offset(c.x, c.y - s * 0.12f))
-    drawCircle(col, s * 0.5f, Offset(c.x + s * 0.68f, c.y + s * 0.15f))
-    drawRoundRect(col, Offset(c.x - s * 1.15f, c.y + s * 0.05f), Size(s * 2.3f, s * 0.6f), CornerRadius(s * 0.3f, s * 0.3f))
-}
+private fun roundedSquare(l: Float, t: Float, w: Float, h: Float, r: Float) =
+    Path().apply { addRoundRect(RoundRect(l, t, l + w, t + h, CornerRadius(r, r))) }
 
-/** Filled shape with a dark cartoon outline. */
-private fun DrawScope.inkRoundRect(fill: Color, tl: Offset, sz: Size, r: Float, line: Float) {
-    drawRoundRect(fill, tl, sz, CornerRadius(r, r))
-    drawRoundRect(InkLine, tl, sz, CornerRadius(r, r), style = Stroke(line))
-}
-
-private fun DrawScope.drawStage(cx: Float, cy: Float, bodyW: Float, bodyH: Float, screenCy: Float, screenR: Float, btnR: Float) {
-    val w = size.width
-    val h = size.height
-    val line = 2.5.dp.toPx()
-
-    // Daytime sky with a couple of soft clouds, fading into the page at the bottom.
-    drawRect(SkyBrush)
-    drawCloud(Offset(w * 0.17f, h * 0.13f), w * 0.08f)
-    drawCloud(Offset(w * 0.84f, h * 0.27f), w * 0.065f)
-    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Navy), h * 0.8f, h), Offset(0f, h * 0.8f), Size(w, h * 0.2f))
-
+private fun DrawScope.drawDevice3D(cx: Float, cy: Float, bodyW: Float, bodyH: Float, screenCy: Float, screenR: Float, btnR: Float, tilt: Tilt) {
+    val u = 1.dp.toPx()
     val left = cx - bodyW / 2
     val top = cy - bodyH / 2
-    val right = cx + bodyW / 2
-    val bottom = cy + bodyH / 2
+    val corner = bodyW * 0.3f
+    val depth = 16f * u
 
-    // Wrist with a blue wristband, and the palm behind the device.
-    val wristW = bodyW * 0.4f
-    val wristTop = bottom - bodyH * 0.1f
-    drawRect(Skin, Offset(cx - wristW / 2, wristTop), Size(wristW, h - wristTop))
-    drawRect(SkinShade, Offset(cx + wristW / 2 - wristW * 0.18f, wristTop), Size(wristW * 0.18f, h - wristTop))
-    drawLine(InkLine, Offset(cx - wristW / 2, wristTop), Offset(cx - wristW / 2, h), line)
-    drawLine(InkLine, Offset(cx + wristW / 2, wristTop), Offset(cx + wristW / 2, h), line)
-    val bandTop = h - 30.dp.toPx()
-    inkRoundRect(GiBlue, Offset(cx - wristW / 2 - 6.dp.toPx(), bandTop), Size(wristW + 12.dp.toPx(), 40.dp.toPx()), 6.dp.toPx(), line)
-    val palmTl = Offset(cx - bodyW * 0.44f, bottom - bodyH * 0.36f)
-    val palmSz = Size(bodyW * 0.88f, bodyH * 0.5f)
-    drawOval(Skin, palmTl, palmSz)
-    drawOval(InkLine, palmTl, palmSz, style = Stroke(line))
+    // Antenna: silver rod with a ball tip (behind the case).
+    val nx = cx + bodyW * 0.24f
+    drawRoundRect(
+        Brush.horizontalGradient(listOf(Color(0xFF7D838D), Color.White, Color(0xFF8D939C)), nx - 3f * u, nx + 3f * u),
+        Offset(nx - 3f * u, top - 22f * u), Size(6f * u, 30f * u), CornerRadius(3f * u)
+    )
+    drawCircle(Brush.radialGradient(listOf(Color.White, Silver, Color(0xFF6C727C)), Offset(nx - 2f * u, top - 25f * u), 7f * u), 6f * u, Offset(nx, top - 23f * u))
 
-    // Antenna nub and the red range button (drawn first so the casing overlaps their base).
-    val nx = cx + bodyW * 0.2f
-    inkRoundRect(Silver, Offset(nx - 3.5.dp.toPx(), top - 13.dp.toPx()), Size(7.dp.toPx(), 18.dp.toPx()), 3.dp.toPx(), 2.dp.toPx())
-    drawCircle(Silver, 5.dp.toPx(), Offset(nx, top - 14.dp.toPx()))
-    drawCircle(CaseLine, 5.dp.toPx(), Offset(nx, top - 14.dp.toPx()), style = Stroke(2.dp.toPx()))
-    val bc = Offset(cx, top - btnR * 0.35f)
-    inkRoundRect(Silver, Offset(cx - btnR * 0.6f, top - btnR * 0.5f), Size(btnR * 1.2f, btnR * 0.9f), btnR * 0.15f, 2.dp.toPx())
+    // Range button: chrome collar, then a glossy red dome with its own thickness.
+    val bc = Offset(cx, top - btnR * 0.2f)
+    for (k in 0 until 6) {
+        drawRoundRect(Color(0xFF5C626C), Offset(cx - btnR * 0.75f, top - btnR * 0.05f + k * u), Size(btnR * 1.5f, btnR * 0.5f), CornerRadius(btnR * 0.2f))
+    }
+    drawRoundRect(
+        Brush.horizontalGradient(listOf(Color(0xFF8A9099), Color.White, Color(0xFFB4BAC3), Color(0xFF6A707A)), cx - btnR * 0.75f, cx + btnR * 0.75f),
+        Offset(cx - btnR * 0.75f, top - btnR * 0.12f), Size(btnR * 1.5f, btnR * 0.5f), CornerRadius(btnR * 0.2f)
+    )
+    for (k in 0 until 5) drawCircle(ButtonRedDark, btnR, Offset(bc.x, bc.y + k * u))
     drawCircle(
-        Brush.radialGradient(listOf(Color(0xFFFF8A80), ButtonRed, ButtonRedDark), Offset(bc.x - btnR * 0.3f, bc.y - btnR * 0.35f), btnR * 1.4f),
+        Brush.radialGradient(listOf(Color(0xFFFFB0A8), ButtonRed, ButtonRedDark, Color(0xFF5A0A0A)), Offset(bc.x - btnR * 0.35f, bc.y - btnR * 0.4f), btnR * 1.5f),
         btnR, bc
     )
-    drawCircle(CaseLine, btnR, bc, style = Stroke(line))
-    drawCircle(Color.White.copy(alpha = 0.75f), btnR * 0.22f, Offset(bc.x - btnR * 0.35f, bc.y - btnR * 0.4f))
+    drawOval(Color.White.copy(alpha = 0.8f), Offset(bc.x - btnR * 0.58f, bc.y - btnR * 0.7f), Size(btnR * 0.6f, btnR * 0.35f))
 
-    // Casing: cream with light grey shading toward the lower right and a dark outline.
-    val corner = CornerRadius(bodyW * 0.3f, bodyW * 0.3f)
-    drawRoundRect(Color.Black.copy(alpha = 0.22f), Offset(left + 5.dp.toPx(), top + 8.dp.toPx()), Size(bodyW, bodyH), corner)
-    drawRoundRect(
-        Brush.linearGradient(listOf(Cream, Color(0xFFF3EDE3), CaseShade), start = Offset(left, top), end = Offset(right, bottom)),
-        Offset(left, top), Size(bodyW, bodyH), corner
-    )
-    drawRoundRect(
-        Color.White.copy(alpha = 0.7f), Offset(left + bodyW * 0.14f, top + bodyH * 0.035f), Size(bodyW * 0.34f, bodyH * 0.045f),
-        CornerRadius(bodyH * 0.03f, bodyH * 0.03f)
-    )
-    drawRoundRect(CaseLine, Offset(left, top), Size(bodyW, bodyH), corner, style = Stroke(3.dp.toPx()))
+    // Case side wall: the same shape stacked downward, shaded like brushed metal.
+    val steps = depth.toInt().coerceAtLeast(4)
+    val side = Brush.horizontalGradient(listOf(Color(0xFF6F6A62), Color(0xFFB9B2A5), Color(0xFF8C867B), Color(0xFF4F4A44)), left, left + bodyW)
+    for (i in steps downTo 1) drawPath(roundedSquare(left, top + i, bodyW, bodyH, corner), side)
+    drawPath(roundedSquare(left, top + steps, bodyW, bodyH, corner), Color.Black.copy(alpha = 0.3f), style = Stroke(1.5f * u))
+    // Top face: warm cream metal lit from the upper left; the light follows the tilt a little.
+    val lx = left + bodyW * (0.25f - 0.15f * tilt.x)
+    val ly = top + bodyH * (0.15f - 0.12f * tilt.y)
+    val face = roundedSquare(left, top, bodyW, bodyH, corner)
+    drawPath(face, Brush.radialGradient(listOf(Color.White, Cream, Color(0xFFE4DCCB), Color(0xFFB8AF9F)), Offset(lx, ly), bodyW * 1.15f))
+    // Bevel: bright top-left lip, dark bottom-right lip.
+    clipPath(face) {
+        drawPath(roundedSquare(left + 2.5f * u, top + 2.5f * u, bodyW, bodyH, corner), Color.Black.copy(alpha = 0.18f), style = Stroke(5f * u))
+        drawPath(roundedSquare(left - 2f * u, top - 2f * u, bodyW, bodyH, corner), Color.White.copy(alpha = 0.9f), style = Stroke(4f * u))
+    }
+    drawPath(face, Color(0xFF3A362F), style = Stroke(1.5f * u))
+    // Grip ridges on the lower corners.
+    for (k in 0 until 4) {
+        val y = top + bodyH * (0.74f + k * 0.04f)
+        for (x0 in floatArrayOf(0.07f, 0.85f)) {
+            drawLine(Color(0xFFA59C8B), Offset(left + bodyW * x0, y), Offset(left + bodyW * (x0 + 0.08f), y), 2f * u, cap = StrokeCap.Round)
+            drawLine(Color.White, Offset(left + bodyW * x0, y + 1.5f * u), Offset(left + bodyW * (x0 + 0.08f), y + 1.5f * u), 1f * u, cap = StrokeCap.Round)
+        }
+    }
 
-    // Bezel ring around the screen.
+    // Bezel: raised brushed-steel ring (a sweep gradient fakes the anisotropic reflections).
     val sc = Offset(cx, screenCy)
-    drawCircle(Bezel, screenR * 1.09f, sc)
-    drawCircle(CaseLine, screenR * 1.09f, sc, style = Stroke(line))
-    drawCircle(Color(0xFF0F2A18), screenR * 1.02f, sc)
-
-    // Thumb over the left edge.
-    val thumbPivot = Offset(left, cy + bodyH * 0.22f)
-    rotate(18f, pivot = thumbPivot) {
-        val tw = bodyW * 0.15f
-        val th = bodyH * 0.34f
-        val tl = Offset(left - bodyW * 0.08f, cy + bodyH * 0.02f)
-        inkRoundRect(Skin, tl, Size(tw, th), tw / 2, line)
-        // Nail.
-        val nail = Offset(tl.x + tw * 0.28f, tl.y + tw * 0.18f)
-        drawRoundRect(Color(0xFFFFE3CF), nail, Size(tw * 0.48f, tw * 0.42f), CornerRadius(tw * 0.2f, tw * 0.2f))
-        drawRoundRect(SkinShade, nail, Size(tw * 0.48f, tw * 0.42f), CornerRadius(tw * 0.2f, tw * 0.2f), style = Stroke(1.dp.toPx()))
-    }
-    // Four fingers curling over the right edge.
-    for (i in 0 until 4) {
-        val fy = cy - bodyH * 0.12f + i * bodyH * 0.13f
-        val fw = bodyW * (0.17f - i * 0.01f)
-        val fh = bodyH * 0.12f
-        inkRoundRect(Skin, Offset(right - bodyW * 0.07f, fy), Size(fw, fh), fh / 2, line)
-    }
+    val bezelR = screenR * 1.12f
+    drawCircle(Color.Black.copy(alpha = 0.3f), bezelR, Offset(sc.x + 2f * u, sc.y + 4f * u))
+    drawCircle(
+        Brush.sweepGradient(
+            listOf(Color(0xFF7A808A), Color.White, Color(0xFF9AA0AA), Color(0xFF5E646E), Color(0xFFE6EAF0), Color(0xFF80868F), Color(0xFF7A808A)),
+            sc
+        ),
+        bezelR, sc
+    )
+    drawCircle(Color.Black.copy(alpha = 0.35f), bezelR, sc, style = Stroke(1f * u))
+    // Recess: dark well with an inner shadow before the glass.
+    drawCircle(Color(0xFF041008), screenR * 1.03f, sc)
 }
 
-/** The round green glass screen: rotating grid, sweep ring, dragon ball blips, the user's triangle and the collect burst. */
+/** The round green glass screen: rotating grid, range rings, sweep, floating dragon ball blips, the user's arrow and the collect burst. */
 @Composable
 private fun RadarDisplay(
     modifier: Modifier,
@@ -796,51 +813,58 @@ private fun RadarDisplay(
             val d = size.minDimension
             val r = d / 2
             val c = center
+            val u = 1.dp.toPx()
             val hdg = heading.value
             val p = sweep.value
-            drawCircle(Brush.radialGradient(listOf(ScreenLight, ScreenMid, RadarGreenDark), c, r), r, c)
+            // Phosphor screen: brighter centre, deep edges, so it reads as curved glass.
+            drawCircle(Brush.radialGradient(listOf(ScreenLight, ScreenMid, RadarGreenDark, Color(0xFF032A12)), Offset(c.x - r * 0.1f, c.y - r * 0.12f), r * 1.1f), r, c)
 
             // Grid turns with the compass so "up" is where the phone points.
-            val gridW = 1.2.dp.toPx()
             rotate(-hdg, pivot = c) {
                 for (i in 1..5) {
                     val o = d * i / 6f
-                    drawLine(RadarGrid, Offset(c.x - r, c.y - r + o), Offset(c.x + r, c.y - r + o), gridW)
-                    drawLine(RadarGrid, Offset(c.x - r + o, c.y - r), Offset(c.x - r + o, c.y + r), gridW)
+                    drawLine(RadarGrid, Offset(c.x - r, c.y - r + o), Offset(c.x + r, c.y - r + o), 1.2f * u)
+                    drawLine(RadarGrid, Offset(c.x - r + o, c.y - r), Offset(c.x - r + o, c.y + r), 1.2f * u)
                 }
-                // North notch.
-                drawLine(ReticleRed.copy(alpha = 0.85f), Offset(c.x, c.y - r), Offset(c.x, c.y - r + 10.dp.toPx()), 3.dp.toPx())
+                drawLine(ReticleRed.copy(alpha = 0.9f), Offset(c.x, c.y - r), Offset(c.x, c.y - r + 12f * u), 3f * u)
             }
+            // Range rings at a third and two thirds.
+            for (k in 1..2) drawCircle(Color(0xFFB8FFD0).copy(alpha = 0.22f), r * k / 3f, c, style = Stroke(1f * u))
 
-            // Sweep ring.
+            // Sweep: expanding ring with a soft glow band.
             val ringR = p * r
-            drawCircle(SweepLight.copy(alpha = 0.14f * (1f - p)), ringR, c)
-            drawCircle(SweepLight.copy(alpha = 0.9f * (1f - p)), ringR, c, style = Stroke(2.dp.toPx()))
+            drawCircle(SweepLight.copy(alpha = 0.12f * (1f - p)), ringR, c)
+            drawCircle(SweepLight.copy(alpha = 0.95f * (1f - p)), ringR, c, style = Stroke(2.5f * u))
 
-            // Blips: tiny dragon balls that glow as the sweep passes.
-            val blipR = 8.dp.toPx()
-            for (b in blips) {
+            // Blips: little dragon balls hovering above the glass, each with its shadow, bobbing gently.
+            val blipR = 9f * u
+            val t = p * 6.283f
+            var first = true
+            for ((i, b) in blips.withIndex()) {
                 val theta = Math.toRadians(b.bearingDeg - hdg)
-                val rr = (min(b.distanceMeters / range, 1.0) * (r - blipR * 1.4f)).toFloat()
+                val rr = (min(b.distanceMeters / range, 1.0) * (r - blipR * 1.6f)).toFloat()
                 val bc = Offset(c.x + rr * sin(theta).toFloat(), c.y - rr * cos(theta).toFloat())
                 if (b.claimed) {
-                    drawDragonBall(bc, blipR * 0.85f, b.orb.stars, dim = true)
-                } else {
-                    val pulse = (1f - abs(ringR - rr) / (r * 0.15f)).coerceIn(0f, 1f)
-                    drawDragonBall(bc, blipR * (1f + 0.25f * pulse), b.orb.stars, glow = pulse)
+                    drawDragonBall(bc, blipR * 0.8f, b.orb.stars, dim = true)
+                    continue
                 }
+                val pulse = (1f - abs(ringR - rr) / (r * 0.15f)).coerceIn(0f, 1f)
+                val lift = (5f + 2f * sin(t + i * 1.3f)) * u
+                drawOval(Color.Black.copy(alpha = 0.35f), Offset(bc.x - blipR * 0.9f + 2f * u, bc.y + blipR * 0.4f), Size(blipR * 1.8f, blipR * 0.7f))
+                if (first) {
+                    // Nearest uncollected ball gets a gold target ring.
+                    drawCircle(SaiyanGold.copy(alpha = 0.4f + 0.4f * pulse), blipR * (1.8f + 0.5f * pulse), Offset(bc.x, bc.y - lift), style = Stroke(1.5f * u))
+                    first = false
+                }
+                drawDragonBall(Offset(bc.x, bc.y - lift), blipR * (1f + 0.25f * pulse), b.orb.stars, glow = pulse)
             }
 
-            // The user: red triangle pointing up.
-            val tri = Path().apply {
-                val s = 9.dp.toPx()
-                moveTo(c.x, c.y - s)
-                lineTo(c.x + s * 0.75f, c.y + s * 0.7f)
-                lineTo(c.x - s * 0.75f, c.y + s * 0.7f)
-                close()
-            }
-            drawPath(tri, ReticleRed)
-            drawPath(tri, Color(0xFF5A0D0D), style = Stroke(1.dp.toPx()))
+            // The user: a raised red arrow with a lit side and a dark side.
+            val s = 10f * u
+            val tri = Path().apply { moveTo(c.x, c.y - s); lineTo(c.x + s * 0.75f, c.y + s * 0.7f); lineTo(c.x, c.y + s * 0.35f); lineTo(c.x - s * 0.75f, c.y + s * 0.7f); close() }
+            translate(1.5f * u, 2.5f * u) { drawPath(tri, Color.Black.copy(alpha = 0.4f)) }
+            drawPath(tri, Brush.horizontalGradient(listOf(Color(0xFFFF8A80), ReticleRed, Color(0xFF8E1414)), c.x - s, c.x + s))
+            drawPath(tri, Color(0xFF4A0808), style = Stroke(1f * u))
 
             // Collect burst: a gold ring and sparkles flying out.
             val bv = burst()
@@ -855,15 +879,19 @@ private fun RadarDisplay(
                     drawStar(sp, spark * (if (k % 3 == 0) 1.2f else 0.8f), (if (k % 2 == 0) SaiyanGold else Color.White).copy(alpha = a))
                 }
             }
-            // Glass: soft inner edge shadow and a glossy highlight.
-            drawCircle(Color.Black.copy(alpha = 0.22f), r * 0.97f, c, style = Stroke(r * 0.06f))
-            rotate(-28f, pivot = Offset(c.x - r * 0.35f, c.y - r * 0.55f)) {
+            // Domed glass: dark rim, broad top-left reflection, thin bottom-right rim light, a pin highlight.
+            drawCircle(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.45f)), c, r), r, c)
+            rotate(-30f, pivot = Offset(c.x - r * 0.3f, c.y - r * 0.5f)) {
                 drawOval(
-                    Color.White.copy(alpha = 0.28f),
-                    Offset(c.x - r * 0.8f, c.y - r * 0.72f), Size(r * 0.9f, r * 0.32f)
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.04f)), c.y - r * 0.78f, c.y - r * 0.38f),
+                    Offset(c.x - r * 0.82f, c.y - r * 0.78f), Size(r * 1.0f, r * 0.4f)
                 )
             }
-            drawCircle(Color.White.copy(alpha = 0.5f), r * 0.05f, Offset(c.x + r * 0.42f, c.y - r * 0.6f))
+            drawArc(
+                Color.White.copy(alpha = 0.35f), 20f, 70f, useCenter = false,
+                topLeft = Offset(c.x - r * 0.9f, c.y - r * 0.9f), size = Size(r * 1.8f, r * 1.8f), style = Stroke(2f * u, cap = StrokeCap.Round)
+            )
+            drawCircle(Color.White.copy(alpha = 0.6f), r * 0.045f, Offset(c.x + r * 0.45f, c.y - r * 0.58f))
         }
         Text(
             "GOT IT!",
@@ -881,7 +909,7 @@ private fun RadarDisplay(
         if (overlay != null) {
             Text(
                 overlay,
-                Modifier.clip(RoundedCornerShape(8.dp)).background(Navy.copy(alpha = 0.78f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.clip(RoundedCornerShape(8.dp)).background(Navy.copy(alpha = 0.82f)).padding(horizontal = 10.dp, vertical = 6.dp),
                 color = if (overlay.startsWith("LOCKED")) ReticleRed else RadarGreen,
                 style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center
             )
