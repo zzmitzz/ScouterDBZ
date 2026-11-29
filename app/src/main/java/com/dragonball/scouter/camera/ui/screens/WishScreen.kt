@@ -108,15 +108,13 @@ private val TwoPi = (2 * PI).toFloat()
 private data class WishReward(val key: String, val icon: Int, val tint: Color, val title: String, val detail: String)
 
 private fun wishRewards(): List<WishReward> {
-    val boostPct = (Game.config.hooks.wishBoost * 100).roundToInt()
     val radarMaxed = Game.current.warrior.radarLevel >= 4
+    val hasBlue = Game.BLUE_FORM in Game.current.warrior.cosmetics
     return listOf(
-        WishReward("boost", R.drawable.gi_spiky_explosion, GiOrange, "Zenkai boost (+$boostPct% power forever)", "Your battle power rises for good."),
-        WishReward("aura", R.drawable.gi_aura, SaiyanGold, "Golden aura skin", "A Super Saiyan glow around you."),
-        WishReward("lens", R.drawable.gi_crystal_ball, KaiokenRed, "Red scouter lens", "A new tint for your scouter lens."),
-        WishReward("healing", R.drawable.gi_sun, Color(0xFF8BD45B), "Senzu beans ×3", "Undo three tough losses."),
-        WishReward("shield", R.drawable.gi_fire_ring, SsjBlue, "Streak shield", "Saves your daily streak once if you miss a day."),
-        WishReward("radar", R.drawable.gi_dragon_balls, SaiyanGold, "Radar upgrade", if (radarMaxed) "+1 radar level (your radar is already at max)." else "+1 radar level for a wider sweep.")
+        WishReward("blue", R.drawable.gi_aura, SsjBlue, "Super Saiyan Blue",
+            if (hasBlue) "You already have it. Pick it again for bragging rights." else "Unlocks the blue hair and aura when you scream past a billion."),
+        WishReward("lens", R.drawable.gi_crystal_ball, KaiokenRed, "Red scouter lens", "Vegeta's classic red glass for your scouter."),
+        WishReward("radar", R.drawable.gi_dragon_balls, SaiyanGold, "Radar upgrade", if (radarMaxed) "Your radar is already at max range." else "+1 radar level for a wider sweep.")
     )
 }
 

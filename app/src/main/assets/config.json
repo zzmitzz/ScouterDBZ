@@ -1,54 +1,48 @@
 {
   "power": {
     "dynamicRange": 6.0,
-    "baseMin": 5,
-    "baseMax": 2000,
-    "attackMs": 150,
-    "decayMs": 2000,
-    "lensLimit": 9000000,
-    "weights": {
-      "voice": 0.45,
-      "face": 0.3,
-      "motion": 0.15,
-      "pose": 0.1
-    }
+    "baseLog10": 3.55,
+    "baseSpread": 0.35,
+    "baseMin": 300,
+    "baseMax": 40000,
+    "screamAboveFloorDb": 16,
+    "screamRangeDb": 18,
+    "screamGateMs": 300,
+    "chargePerSecond": 0.09,
+    "decayPerSecond": 0.05,
+    "decayDelayMs": 1200,
+    "lensLimit": 50000000
   },
   "tiers": [
     {
       "id": 0,
       "name": "Base",
-      "threshold": 0,
-      "unlockBp": 0
+      "threshold": 0
     },
     {
       "id": 1,
       "name": "Power Up",
-      "threshold": 10000,
-      "unlockBp": 150
+      "threshold": 10000
     },
     {
       "id": 2,
       "name": "Kaioken",
-      "threshold": 100000,
-      "unlockBp": 400
+      "threshold": 100000
     },
     {
       "id": 3,
       "name": "Super Saiyan",
-      "threshold": 1000000,
-      "unlockBp": 1500
+      "threshold": 1000000
     },
     {
       "id": 4,
       "name": "Super Saiyan 2",
-      "threshold": 50000000,
-      "unlockBp": 10000
+      "threshold": 50000000
     },
     {
       "id": 5,
       "name": "Super Saiyan Blue",
-      "threshold": 1000000000,
-      "unlockBp": 100000
+      "threshold": 1000000000
     }
   ],
   "tierDebounce": {
@@ -75,24 +69,6 @@
     {
       "name": "Legend",
       "min": 1000000
-    }
-  ],
-  "ranks": [
-    {
-      "name": "Earthling",
-      "minBp": 100
-    },
-    {
-      "name": "Z Fighter",
-      "minBp": 500
-    },
-    {
-      "name": "Elite Saiyan",
-      "minBp": 5000
-    },
-    {
-      "name": "Legendary",
-      "minBp": 100000
     }
   ],
   "radar": {
@@ -123,22 +99,5 @@
       "rankForLevel2": "Z Fighter",
       "orbsForLevel3": 7
     }
-  },
-  "fight": {
-    "staminaMax": 5,
-    "staminaRegenHours": 4,
-    "dailyLossCap": 0.05,
-    "noviceDays": 3,
-    "minGain": 0.001,
-    "screamMultiplierMax": 3.0,
-    "chargeSeconds": 5,
-    "upsetChance": 0.15
-  },
-  "hooks": {
-    "streakRewardDays": 7,
-    "comebackIdleDays": 3,
-    "comebackFights": 3,
-    "dailyChallengeSeconds": 10,
-    "wishBoost": 0.02
   }
 }

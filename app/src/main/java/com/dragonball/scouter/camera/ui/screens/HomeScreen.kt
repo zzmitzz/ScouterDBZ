@@ -1,22 +1,16 @@
 package com.dragonball.scouter.camera.ui.screens
 
-import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,306 +19,243 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dragonball.scouter.camera.Nav
-import com.dragonball.scouter.camera.R
 import com.dragonball.scouter.camera.Screen
-import com.dragonball.scouter.camera.core.Game
 import com.dragonball.scouter.camera.core.GameState
-import com.dragonball.scouter.camera.ui.components.Bar
-import com.dragonball.scouter.camera.ui.components.DragonBall
 import com.dragonball.scouter.camera.ui.components.DragonBallRow
-import com.dragonball.scouter.camera.ui.components.KeyValue
-import com.dragonball.scouter.camera.ui.components.Label
-import com.dragonball.scouter.camera.ui.components.PanelCard
 import com.dragonball.scouter.camera.ui.components.SaiyanTitle
-import com.dragonball.scouter.camera.ui.components.formatBp
 import com.dragonball.scouter.camera.ui.components.formatPower
 import com.dragonball.scouter.camera.ui.theme.Bangers
 import com.dragonball.scouter.camera.ui.theme.Cream
 import com.dragonball.scouter.camera.ui.theme.GiOrange
-import com.dragonball.scouter.camera.ui.theme.GoldBrush
 import com.dragonball.scouter.camera.ui.theme.Mist
+import com.dragonball.scouter.camera.ui.theme.Navy
+import com.dragonball.scouter.camera.ui.theme.NavyLine
+import com.dragonball.scouter.camera.ui.theme.NavyPanel
 import com.dragonball.scouter.camera.ui.theme.Orbitron
+import com.dragonball.scouter.camera.ui.theme.RadarGreen
 import com.dragonball.scouter.camera.ui.theme.SaiyanGold
-import com.dragonball.scouter.camera.ui.theme.SaiyanSans
+import com.dragonball.scouter.camera.ui.theme.ScouterGreen
 import com.dragonball.scouter.camera.ui.theme.SpaceBrush
-import com.dragonball.scouter.camera.ui.theme.SsjBlue
-import kotlinx.coroutines.delay
-import kotlin.random.Random
+import com.dragonball.scouter.camera.ui.theme.StarRed
 
-/** Senzu bean green. */
-internal val SenzuGreen = Color(0xFF5BD46A)
-
-/** Looping 0..1 value for avatar animation. */
+/** Home: two things to do, nothing else. */
 @Composable
-internal fun rememberPhase(durationMs: Int = 3000): Float {
-    val t = rememberInfiniteTransition(label = "phase")
-    val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(durationMs, easing = LinearEasing), RepeatMode.Restart), label = "p")
-    return p
-}
-
-/** Faint star field over the space background. Positions are generated once. */
-@Composable
-internal fun StarField(modifier: Modifier = Modifier, count: Int = 60) {
-    val stars = remember(count) {
-        val rnd = Random(9001)
-        List(count) { Triple(Offset(rnd.nextFloat(), rnd.nextFloat()), 0.6f + rnd.nextFloat() * 1.4f, 0.15f + rnd.nextFloat() * 0.45f) }
+fun HomeScreen(state: GameState) {
+    // Balls of the most recent hunt (region + cycle of the last claim).
+    val last = state.claims.maxByOrNull { it.time }
+    val collected = remember(state.claims) {
+        if (last == null) emptySet() else state.claims.filter { it.region == last.region && it.cycle == last.cycle }.map { it.orbNumber }.toSet()
     }
-    Canvas(modifier) {
-        for ((p, r, a) in stars) {
-            drawCircle(Color.White.copy(alpha = a), r * density, Offset(p.x * size.width, p.y * size.height))
-        }
-    }
-}
+    val best = state.records.bestPower
 
-/** Dark space scrolling screen root with readable default content color. `stars` adds the faint star field. */
-@Composable
-internal fun ScreenColumn(stars: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    CompositionLocalProvider(LocalContentColor provides Mist) {
-        Box(Modifier.fillMaxSize().background(SpaceBrush)) {
-            if (stars) StarField(Modifier.fillMaxSize())
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding(),
-                content = content
+    Box(Modifier.fillMaxSize().background(SpaceBrush)) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .statusBarsPadding().navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(Modifier.fillMaxWidth().widthIn(max = 560.dp), verticalAlignment = Alignment.CenterVertically) {
+                SaiyanTitle("SCOUTER", fontSize = 40.sp)
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).background(NavyPanel).border(1.dp, NavyLine, CircleShape)
+                        .clickable { Nav.push(Screen.Settings) }.semantics { contentDescription = "Settings" },
+                    contentAlignment = Alignment.Center
+                ) { Text("⚙", color = Mist, fontSize = 20.sp) }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            BoxWithConstraints(Modifier.fillMaxWidth().widthIn(max = 560.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ScouterCard()
+                    RadarCard(collected)
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Text(
+                if (best > 0) "BEST POWER LEVEL  ${formatPower(best)}" else "SCREAM TO FIND YOUR POWER LEVEL",
+                color = Mist.copy(alpha = 0.7f), fontFamily = Orbitron, fontSize = 11.sp, letterSpacing = 1.5.sp
             )
         }
     }
 }
 
-/** Section heading in Bangers with an optional tinted game-icon. */
-@Composable
-internal fun SectionTitle(text: String, color: Color = Cream, @DrawableRes icon: Int? = null, iconTint: Color = GiOrange) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text.uppercase(), fontFamily = Bangers, fontSize = 22.sp, letterSpacing = 1.sp, color = color)
-    }
-}
+private val CardShape = RoundedCornerShape(22.dp)
 
-/** Header with a back arrow and a logo-style title. */
 @Composable
-internal fun SaiyanHeader(title: String, onBack: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun ScouterCard() {
+    Column(
+        Modifier.fillMaxWidth().clip(CardShape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF14302A), NavyPanel)))
+            .border(1.5.dp, ScouterGreen.copy(alpha = 0.45f), CardShape)
+            .padding(18.dp)
     ) {
-        IconButton(onClick = onBack) { Text("‹", color = GiOrange, fontFamily = Bangers, fontSize = 36.sp) }
-        SaiyanTitle(title, color = SaiyanGold, fontSize = 40.sp)
-    }
-}
-
-/** Small green senzu bean. */
-@Composable
-internal fun SenzuDot(size: Int = 12) {
-    Box(
-        Modifier.size(size.dp, (size * 1.35f).dp).clip(RoundedCornerShape(50))
-            .background(SenzuGreen).border(1.dp, Color(0xFF2E8B3E), RoundedCornerShape(50))
-    )
-}
-
-internal fun formatHm(ms: Long): String {
-    val totalMin = (ms / 60_000L).coerceAtLeast(0)
-    return "%d:%02d".format(totalMin / 60, totalMin % 60)
-}
-
-@Composable
-fun HomeScreen(state: GameState) {
-    val w = state.warrior
-    val rec = state.records
-    val phase = rememberPhase()
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { Game.refreshStamina(); delay(30_000) } }
-    LaunchedEffect(Unit) { while (true) { delay(1000); nowMs = System.currentTimeMillis() } }
-
-    val cfg = Game.config
-    val rank = cfg.rankFor(w.bp)
-    val next = cfg.ranks.firstOrNull { it.minBp > w.bp }
-    val rankFraction = if (next == null) 1f else ((w.bp - rank.minBp) / (next.minBp - rank.minBp)).toFloat()
-    val ballsThisCycle = state.claims.filter { it.cycle == Game.weekKey() }.map { it.orbNumber }.toSet()
-    val staminaMax = cfg.fight.staminaMax
-    val untilNext = if (nowMs > 0) Game.msUntilNextStamina() else 0L
-
-    ScreenColumn(stars = true) {
-        // Hero
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 8.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    SaiyanTitle("SCOUTER", color = SaiyanGold, fontSize = 52.sp)
-                    Spacer(Modifier.width(6.dp))
-                    Text("DBZ", fontFamily = SaiyanSans, fontSize = 24.sp, color = GiOrange, modifier = Modifier.padding(bottom = 8.dp))
-                }
-                Box(Modifier.width(220.dp).height(2.dp).background(GiOrange))
-            }
-            IconButton(onClick = { Nav.push(Screen.Settings) }) {
-                Icon(painterResource(R.drawable.gi_sun), contentDescription = "Settings", tint = SaiyanGold, modifier = Modifier.size(28.dp))
-            }
-        }
+        Canvas(Modifier.fillMaxWidth().aspectRatio(2.4f)) { drawScouterIllustration() }
         Spacer(Modifier.height(12.dp))
-
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Warrior card
-            PanelCard(accent = GiOrange, onClick = { Nav.push(Screen.Warrior) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(140.dp, 180.dp), contentAlignment = Alignment.Center) {
-                        if (w.unlockedTier >= 3) {
-                            Box(Modifier.size(130.dp).clip(CircleShape).background(GoldBrush, CircleShape, alpha = 0.35f))
-                        }
-                        Image(
-                            painter = painterResource(R.drawable.goku_hero),
-                            contentDescription = "Goku",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(w.name, fontFamily = Bangers, fontSize = 28.sp, color = Cream, maxLines = 1)
-                        Text("BATTLE POWER", fontFamily = Orbitron, fontSize = 10.sp, letterSpacing = 1.2.sp, color = GiOrange)
-                        Text(formatBp(w.bp), fontFamily = Bangers, fontSize = 44.sp, color = SaiyanGold, maxLines = 1)
-                        Text(rank.name, fontFamily = Bangers, fontSize = 18.sp, color = Cream)
-                        Text(
-                            if (next != null) "Next: ${next.name} at ${formatBp(next.minBp)} BP" else "Top rank reached",
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Bar(rankFraction, GiOrange)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Label("Stamina")
-                    Spacer(Modifier.width(8.dp))
-                    for (i in 1..staminaMax) {
-                        DragonBall(stars = i, size = 22.dp, dim = i > w.stamina)
-                        Spacer(Modifier.width(2.dp))
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    if (w.stamina < staminaMax) {
-                        Text("next in ${formatHm(untilNext)}", style = MaterialTheme.typography.labelSmall)
-                    } else {
-                        Text("FULL", style = MaterialTheme.typography.labelSmall, color = SaiyanGold)
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SenzuDot()
-                    Spacer(Modifier.width(6.dp))
-                    Text("Senzu beans: ${w.healingItems}", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.width(18.dp))
-                    Icon(painterResource(R.drawable.gi_fire_dash), contentDescription = null, tint = GiOrange, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Streak: ${rec.streakDays} d", style = MaterialTheme.typography.bodyMedium)
-                }
-                if (rec.comebackFightsLeft > 0) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        Modifier.clip(RoundedCornerShape(20.dp)).background(SaiyanGold.copy(alpha = 0.18f))
-                            .border(1.dp, SaiyanGold.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("ZENKAI!", fontFamily = Bangers, fontSize = 16.sp, color = SaiyanGold)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Gains x2 for ${rec.comebackFightsLeft} fights", style = MaterialTheme.typography.labelSmall, color = SaiyanGold)
-                    }
-                }
-            }
-
-            ActionTile("SCOUTER · scan & fight", "Point the lens at a friend and read their Power Level.", GiOrange, R.drawable.gi_fist) {
-                Nav.push(Screen.Scouter(mirror = false))
-            }
-            ActionTile("MIRROR MODE · power up", "Scouter off. Scream, flex and transform.", SaiyanGold, R.drawable.gi_aura) {
-                Nav.push(Screen.Scouter(mirror = true))
-            }
-            ActionTile("DRAGON RADAR · hunt", "Find the Dragon Balls near you. Seven per cycle.", SsjBlue, R.drawable.gi_dragon_balls) {
-                Nav.push(Screen.Radar)
-            }
-
-            PanelCard {
-                SectionTitle("Daily training", icon = R.drawable.gi_muscle_up)
-                Spacer(Modifier.height(6.dp))
-                val done = Game.dailyChallengeDone()
-                Text("Hold a scream for ${cfg.hooks.dailyChallengeSeconds} s", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (done) "✔ Done today. Your Ki thanks you." else "○ Not done yet. Do it in the Scouter.",
-                    color = if (done) SenzuGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-
-            PanelCard {
-                SectionTitle("This week", icon = R.drawable.gi_dragon_balls)
-                Spacer(Modifier.height(6.dp))
-                KeyValue("Best Power Level this week", formatPower(rec.bestWeeklyPower))
-                Spacer(Modifier.height(6.dp))
-                Label("Dragon Balls this cycle")
-                Spacer(Modifier.height(4.dp))
-                DragonBallRow(ballsThisCycle, size = 30.dp)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "The Dragon Balls scatter again every Monday.",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            PanelCard {
-                SectionTitle("Personal records", icon = R.drawable.gi_punch_blast)
-                Spacer(Modifier.height(6.dp))
-                KeyValue("Highest Power Level", formatPower(rec.bestPower))
-                KeyValue("Longest scream", "%.1f s".format(rec.bestScreamSeconds))
-                KeyValue("Total fights", rec.totalFights.toString())
-            }
+        Text("SCOUTER", color = Cream, fontFamily = Bangers, fontSize = 30.sp, letterSpacing = 1.5.sp)
+        Text("Read anyone's power level, or scream your way to Super Saiyan.", color = Mist, fontSize = 14.sp)
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigButton("SCAN", ScouterGreen, Navy, Modifier.weight(1f)) { Nav.push(Screen.Scouter(powerUp = false)) }
+            BigButton("POWER UP", SaiyanGold, Navy, Modifier.weight(1f)) { Nav.push(Screen.Scouter(powerUp = true)) }
         }
     }
 }
 
 @Composable
-private fun ActionTile(title: String, subtitle: String, accent: Color, @DrawableRes icon: Int, onClick: () -> Unit) {
-    PanelCard(accent = accent, onClick = onClick) {
+private fun RadarCard(collected: Set<Int>) {
+    Column(
+        Modifier.fillMaxWidth().clip(CardShape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF2A1A0C), NavyPanel)))
+            .border(1.5.dp, GiOrange.copy(alpha = 0.55f), CardShape)
+            .clickable { Nav.push(Screen.Radar) }
+            .padding(18.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(60.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f))
-                    .border(1.dp, accent.copy(alpha = 0.5f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(painterResource(icon), contentDescription = null, tint = accent, modifier = Modifier.size(36.dp))
-            }
-            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontFamily = Bangers, fontSize = 26.sp, letterSpacing = 1.sp, color = accent)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("DRAGON RADAR", color = Cream, fontFamily = Bangers, fontSize = 30.sp, letterSpacing = 1.5.sp)
+                Text("Walk to the blips. Find all seven.", color = Mist, fontSize = 14.sp)
             }
-            Text("›", fontFamily = Bangers, fontSize = 34.sp, color = accent)
+            Canvas(Modifier.size(64.dp)) { drawMiniRadar() }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DragonBallRow(collected, size = 30.dp)
+            Spacer(Modifier.width(10.dp))
+            Text("${collected.size}/7", color = SaiyanGold, fontFamily = Bangers, fontSize = 22.sp)
         }
     }
+}
+
+@Composable
+private fun BigButton(text: String, color: Color, content: Color, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier.height(54.dp).clip(shape)
+            .background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.78f))))
+            .border(2.dp, Color.White.copy(alpha = 0.25f), shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = content, fontFamily = Bangers, fontSize = 24.sp, letterSpacing = 1.5.sp)
+    }
+}
+
+/** A small hand-held radar face for the radar card. */
+private fun DrawScope.drawMiniRadar() {
+    val c = center
+    val r = size.minDimension / 2f
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFDDE3EA), Color(0xFF8C96A3)), c, r), r, c)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF1F7A45), Color(0xFF0B3A1E)), c, r * 0.8f), r * 0.8f, c)
+    val grid = RadarGreen.copy(alpha = 0.5f)
+    for (k in 1..3) drawCircle(grid, r * 0.8f * k / 3f, c, style = Stroke(1.dp.toPx()))
+    drawLine(grid, Offset(c.x - r * 0.8f, c.y), Offset(c.x + r * 0.8f, c.y), 1.dp.toPx())
+    drawLine(grid, Offset(c.x, c.y - r * 0.8f), Offset(c.x, c.y + r * 0.8f), 1.dp.toPx())
+    drawCircle(SaiyanGold, r * 0.1f, Offset(c.x + r * 0.32f, c.y - r * 0.22f))
+    drawCircle(SaiyanGold, r * 0.08f, Offset(c.x - r * 0.4f, c.y + r * 0.3f))
+    drawCircle(StarRed, r * 0.08f, c)
+}
+
+/**
+ * The classic scouter, drawn with shaded volumes: cream earpiece housing on the left, a slim arm,
+ * and an angled green glass lens with thickness, rim light and a glare streak.
+ */
+internal fun DrawScope.drawScouterIllustration(lensTint: Color = ScouterGreen) {
+    val w = size.width
+    val h = size.height
+    val u = h / 100f
+    // Housing (rounded box shaded like a cylinder).
+    val hx = w * 0.06f
+    val hw = 26f * u
+    val hy = h * 0.22f
+    val hh = h * 0.62f
+    drawRoundRect(
+        Brush.horizontalGradient(listOf(Color(0xFF9C8E74), Color(0xFFF3EAD8), Color.White, Color(0xFFD8CCB4), Color(0xFF8E826A)), startX = hx, endX = hx + hw),
+        Offset(hx, hy), Size(hw, hh), CornerRadius(10f * u)
+    )
+    drawRoundRect(Color(0xFF6C6150), Offset(hx, hy), Size(hw, hh), CornerRadius(10f * u), style = Stroke(1.2f * u))
+    // Red sensor light.
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFFF8A8A), StarRed, Color(0xFF7A0E18)), Offset(hx + hw / 2f, hy + 10f * u), 5f * u), 4.5f * u, Offset(hx + hw / 2f, hy + 10f * u))
+    // Grill.
+    for (k in 0 until 4) {
+        val y = hy + hh * 0.4f + k * 6f * u
+        drawLine(Color(0xFF8E826A), Offset(hx + 6f * u, y), Offset(hx + hw - 6f * u, y), 1.6f * u)
+    }
+    // Gold plate.
+    drawRoundRect(
+        Brush.verticalGradient(listOf(Color(0xFFFFF2B0), SaiyanGold, GiOrange)),
+        Offset(hx + 6f * u, hy + hh - 20f * u), Size(hw - 12f * u, 12f * u), CornerRadius(2f * u)
+    )
+    // Arm from the housing to the lens.
+    val armY = hy + hh * 0.18f
+    drawRoundRect(
+        Brush.verticalGradient(listOf(Color.White, Color(0xFFD8CCB4), Color(0xFF8E826A)), startY = armY, endY = armY + 9f * u),
+        Offset(hx + hw - 2f * u, armY), Size(w * 0.2f, 9f * u), CornerRadius(4f * u)
+    )
+    // Lens: an angled quad, near edge taller than the far edge (perspective).
+    val lx0 = hx + hw + w * 0.16f
+    val lx1 = w * 0.96f
+    val near = Pair(h * 0.06f, h * 0.94f)
+    val far = Pair(h * 0.2f, h * 0.8f)
+    val lens = Path().apply {
+        moveTo(lx0, near.first + 6f * u)
+        quadraticTo(lx0, near.first, lx0 + 8f * u, near.first)
+        lineTo(lx1 - 10f * u, far.first)
+        quadraticTo(lx1, far.first, lx1, far.first + 8f * u)
+        lineTo(lx1, far.second - 8f * u)
+        quadraticTo(lx1, far.second, lx1 - 10f * u, far.second)
+        lineTo(lx0 + 8f * u, near.second)
+        quadraticTo(lx0, near.second, lx0, near.second - 6f * u)
+        close()
+    }
+    // Glass thickness: a darker copy offset down-right.
+    drawContext.canvas.save()
+    drawContext.canvas.translate(3f * u, 3f * u)
+    drawPath(lens, Color(0xFF0B3A1E).copy(alpha = 0.8f))
+    drawContext.canvas.restore()
+    drawPath(lens, Brush.linearGradient(listOf(lensTint.copy(alpha = 0.75f), lensTint.copy(alpha = 0.35f), lensTint.copy(alpha = 0.6f)), Offset(lx0, 0f), Offset(lx1, h)))
+    clipPath(lens) {
+        // Scan lines and a glare streak.
+        var y = 0f
+        while (y < h) { drawLine(Color.Black.copy(alpha = 0.12f), Offset(lx0, y), Offset(lx1, y), 1f); y += 3f * u }
+        val g = Path().apply {
+            moveTo(lx0 + (lx1 - lx0) * 0.18f, 0f); lineTo(lx0 + (lx1 - lx0) * 0.32f, 0f)
+            lineTo(lx0 + (lx1 - lx0) * 0.12f, h); lineTo(lx0, h); close()
+        }
+        drawPath(g, Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent), lx0, lx0 + (lx1 - lx0) * 0.35f))
+        // HUD hint: reticle and a number bar.
+        val rc = Offset(lx0 + (lx1 - lx0) * 0.58f, h * 0.48f)
+        drawCircle(Color(0xFFCCFFDA).copy(alpha = 0.85f), 13f * u, rc, style = Stroke(1.6f * u))
+        drawCircle(StarRed, 2.5f * u, rc)
+        for (k in 0 until 5) drawRect(Color(0xFFCCFFDA).copy(alpha = 0.8f), Offset(lx0 + (lx1 - lx0) * 0.2f + k * 9f * u, h * 0.76f), Size(6f * u, 9f * u))
+    }
+    drawPath(lens, Color(0xFF0B0F0C), style = Stroke(3.2f * u))
+    drawPath(lens, Color.White.copy(alpha = 0.35f), style = Stroke(1f * u))
 }

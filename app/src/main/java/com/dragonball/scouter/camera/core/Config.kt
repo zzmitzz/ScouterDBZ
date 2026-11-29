@@ -6,12 +6,18 @@ import org.json.JSONObject
 /** All tunable numbers live in assets/config.json so they can be re-tuned through app updates. */
 data class Tier(val id: Int, val name: String, val threshold: Double, val unlockBp: Double)
 data class StatusWord(val name: String, val min: Double)
-data class Rank(val name: String, val minBp: Double)
 
+/**
+ * Power model. P = base * 10^(dynamicRange * ki).
+ * base comes from the face's proportions (stable per person); ki only rises during a sustained scream
+ * that is clearly louder than the room.
+ */
 data class PowerConfig(
-    val dynamicRange: Double, val baseMin: Double, val baseMax: Double,
-    val attackMs: Double, val decayMs: Double, val lensLimit: Double,
-    val wVoice: Double, val wFace: Double, val wMotion: Double, val wPose: Double
+    val dynamicRange: Double,
+    val baseLog10: Double, val baseSpread: Double, val baseMin: Double, val baseMax: Double,
+    val screamAboveFloorDb: Double, val screamRangeDb: Double, val screamGateMs: Double,
+    val chargePerSecond: Double, val decayPerSecond: Double, val decayDelayMs: Double,
+    val lensLimit: Double
 )
 
 data class SpreadRules(
@@ -26,33 +32,16 @@ data class RadarConfig(
     val regionCellDegrees: Double
 )
 
-data class FightConfig(
-    val staminaMax: Int, val staminaRegenHours: Int, val dailyLossCap: Double, val noviceDays: Int,
-    val minGain: Double, val screamMultiplierMax: Double, val chargeSeconds: Int,
-    /** Chance to beat a fighter at 1.5x your power. Falls off as the gap grows, never below a third of this. */
-    val upsetChance: Double = 0.15
-)
-
-data class HooksConfig(
-    val streakRewardDays: Int, val comebackIdleDays: Int, val comebackFights: Int,
-    val dailyChallengeSeconds: Int, val wishBoost: Double
-)
-
 class Config(
     val power: PowerConfig,
     val tiers: List<Tier>,
     val tierHoldMs: Long,
     val tierDropFraction: Double,
     val statusWords: List<StatusWord>,
-    val ranks: List<Rank>,
-    val radar: RadarConfig,
-    val fight: FightConfig,
-    val hooks: HooksConfig
+    val radar: RadarConfig
 ) {
     fun tierFor(power: Double): Tier = tiers.lastOrNull { power >= it.threshold } ?: tiers.first()
     fun statusFor(power: Double): String = statusWords.lastOrNull { power >= it.min }?.name ?: statusWords.first().name
-    fun rankFor(bp: Double): Rank = ranks.lastOrNull { bp >= it.minBp } ?: ranks.first()
-    fun rankIndex(bp: Double): Int = ranks.indexOf(rankFor(bp))
 
     companion object {
         fun load(context: Context): Config {
@@ -62,11 +51,12 @@ class Config(
 
         fun parse(j: JSONObject): Config {
             val p = j.getJSONObject("power")
-            val w = p.getJSONObject("weights")
             val power = PowerConfig(
-                p.getDouble("dynamicRange"), p.getDouble("baseMin"), p.getDouble("baseMax"),
-                p.getDouble("attackMs"), p.getDouble("decayMs"), p.getDouble("lensLimit"),
-                w.getDouble("voice"), w.getDouble("face"), w.getDouble("motion"), w.getDouble("pose")
+                p.getDouble("dynamicRange"),
+                p.getDouble("baseLog10"), p.getDouble("baseSpread"), p.getDouble("baseMin"), p.getDouble("baseMax"),
+                p.getDouble("screamAboveFloorDb"), p.getDouble("screamRangeDb"), p.getDouble("screamGateMs"),
+                p.getDouble("chargePerSecond"), p.getDouble("decayPerSecond"), p.getDouble("decayDelayMs"),
+                p.getDouble("lensLimit")
             )
             val tiers = j.getJSONArray("tiers").let { a ->
                 (0 until a.length()).map { i -> a.getJSONObject(i).let { Tier(it.getInt("id"), it.getString("name"), it.getDouble("threshold"), it.optDouble("unlockBp", 0.0)) } }
@@ -74,9 +64,6 @@ class Config(
             val deb = j.getJSONObject("tierDebounce")
             val status = j.getJSONArray("statusWords").let { a ->
                 (0 until a.length()).map { i -> a.getJSONObject(i).let { StatusWord(it.getString("name"), it.getDouble("min")) } }
-            }
-            val ranks = j.getJSONArray("ranks").let { a ->
-                (0 until a.length()).map { i -> a.getJSONObject(i).let { Rank(it.getString("name"), it.getDouble("minBp")) } }
             }
             val r = j.getJSONObject("radar")
             val s = r.getJSONObject("spread")
@@ -95,18 +82,7 @@ class Config(
                 ),
                 regionCellDegrees = r.getDouble("regionCellDegrees")
             )
-            val f = j.getJSONObject("fight")
-            val fight = FightConfig(
-                f.getInt("staminaMax"), f.getInt("staminaRegenHours"), f.getDouble("dailyLossCap"), f.getInt("noviceDays"),
-                f.getDouble("minGain"), f.getDouble("screamMultiplierMax"), f.getInt("chargeSeconds"),
-                f.optDouble("upsetChance", 0.15)
-            )
-            val h = j.getJSONObject("hooks")
-            val hooks = HooksConfig(
-                h.getInt("streakRewardDays"), h.getInt("comebackIdleDays"), h.getInt("comebackFights"),
-                h.getInt("dailyChallengeSeconds"), h.getDouble("wishBoost")
-            )
-            return Config(power, tiers, deb.getLong("holdMs"), deb.getDouble("dropFraction"), status, ranks, radar, fight, hooks)
+            return Config(power, tiers, deb.getLong("holdMs"), deb.getDouble("dropFraction"), status, radar)
         }
     }
 }

@@ -81,17 +81,11 @@ internal fun mirrorTierAlpha(sim: ScouterSim, tier: Int, unlockedTier: Int): Flo
 
 // ---------------------------------------------------------------- glow layer (blurred)
 
-internal fun DrawScope.drawMirrorGlowLayer(sim: ScouterSim, unlockedTier: Int) {
+internal fun DrawScope.drawMirrorGlowLayer(sim: ScouterSim) {
     val tier = sim.shownTier
     if (tier < 1 || sim.w <= 0f) return
-    val a = mirrorTierAlpha(sim, tier, unlockedTier)
     val body = sim.recentBody()
-    if (body != null) drawBodyGlow(sim, body, tier, a)
-    val f = sim.face
-    val style = hairStyle(tier)
-    if (style.glow != null && f.present && f.faceOval != null) {
-        for (p in hairPaths(sim, f, tier)) drawPath(p, style.glow.copy(alpha = 0.55f * a))
-    }
+    if (body != null) drawBodyGlow(sim, body, tier, 1f)
 }
 
 /** Additive silhouette copies, scaled about the feet so the light rises, then the person carved back out. */

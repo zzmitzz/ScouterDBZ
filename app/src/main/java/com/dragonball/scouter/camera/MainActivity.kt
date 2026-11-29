@@ -14,29 +14,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Modifier
 import com.dragonball.scouter.camera.core.Game
-import com.dragonball.scouter.camera.ui.screens.FightScreen
 import com.dragonball.scouter.camera.ui.screens.HomeScreen
-import com.dragonball.scouter.camera.ui.screens.OnboardingScreen
 import com.dragonball.scouter.camera.ui.screens.RadarScreen
 import com.dragonball.scouter.camera.ui.screens.ScouterScreen
 import com.dragonball.scouter.camera.ui.screens.SettingsScreen
-import com.dragonball.scouter.camera.ui.screens.WarriorScreen
+import com.dragonball.scouter.camera.ui.screens.WelcomeScreen
 import com.dragonball.scouter.camera.ui.screens.WishScreen
 import com.dragonball.scouter.camera.ui.theme.Ink
 import com.dragonball.scouter.camera.ui.theme.ScouterDBZTheme
-import com.dragonball.scouter.camera.widget.BpWidget
 
 /** Every screen in the app. Navigation is a plain back stack, no library. */
 sealed class Screen {
-    data object Onboarding : Screen()
+    data object Welcome : Screen()
     data object Home : Screen()
-    /** The lens. `mirror` opens with the scouter off (front camera, transformations). */
-    data class Scouter(val mirror: Boolean = false) : Screen()
-    /** A fight against a scanned target with the given estimated power. `friendName` is set for a code duel. */
-    data class Fight(val targetPower: Double, val friendName: String? = null, val friendBp: Double = 0.0) : Screen()
+    /** The scouter. `powerUp` opens on the front camera with the Saiyan hair filter. */
+    data class Scouter(val powerUp: Boolean = false) : Screen()
     data object Radar : Screen()
     data class Wish(val region: String, val cycle: String) : Screen()
-    data object Warrior : Screen()
     data object Settings : Screen()
 }
 
@@ -55,19 +49,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Game.init(this)
-        if (Nav.stack.isEmpty()) Nav.push(if (Game.current.settings.onboardingDone) Screen.Home else Screen.Onboarding)
+        if (Nav.stack.isEmpty()) Nav.push(if (Game.current.settings.onboardingDone) Screen.Home else Screen.Welcome)
         setContent { ScouterDBZTheme { AppRoot() } }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        Game.startSession()
-        Game.touchClock()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        BpWidget.updateAll(this)
     }
 }
 
@@ -78,13 +61,11 @@ fun AppRoot() {
     BackHandler(enabled = Nav.stack.size > 1) { Nav.pop() }
     Box(Modifier.fillMaxSize().background(Ink)) {
         when (screen) {
-            Screen.Onboarding -> OnboardingScreen(onDone = { Nav.home() })
+            Screen.Welcome -> WelcomeScreen(onDone = { Game.completeOnboarding(); Nav.home() })
             Screen.Home -> HomeScreen(state)
-            is Screen.Scouter -> ScouterScreen(startInMirror = screen.mirror)
-            is Screen.Fight -> FightScreen(targetPower = screen.targetPower, friendName = screen.friendName, friendBp = screen.friendBp)
+            is Screen.Scouter -> ScouterScreen(startPowerUp = screen.powerUp)
             Screen.Radar -> RadarScreen()
             is Screen.Wish -> WishScreen(region = screen.region, cycle = screen.cycle)
-            Screen.Warrior -> WarriorScreen(state)
             Screen.Settings -> SettingsScreen(state)
         }
     }

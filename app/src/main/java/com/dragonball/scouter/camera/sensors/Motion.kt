@@ -59,8 +59,17 @@ fun rememberTilt(): State<Tilt> {
         val listener = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
                 // Integrate angular velocity with a leak so the lens drifts back to center.
-                vx = (vx * 0.9f + e.values[1] * 0.08f).coerceIn(-1f, 1f)
-                vy = (vy * 0.9f + e.values[0] * 0.08f).coerceIn(-1f, 1f)
+                // Map device axes to screen axes so parallax follows the display in landscape too.
+                @Suppress("DEPRECATION")
+                val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.rotation
+                val (gx, gy) = when (rotation) {
+                    Surface.ROTATION_90 -> -e.values[0] to e.values[1]
+                    Surface.ROTATION_180 -> -e.values[1] to -e.values[0]
+                    Surface.ROTATION_270 -> e.values[0] to -e.values[1]
+                    else -> e.values[1] to e.values[0]
+                }
+                vx = (vx * 0.9f + gx * 0.08f).coerceIn(-1f, 1f)
+                vy = (vy * 0.9f + gy * 0.08f).coerceIn(-1f, 1f)
                 tilt.value = Tilt(vx, vy)
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

@@ -116,12 +116,32 @@ class FaceAnalyzer(private val mirrored: Boolean, private val wantBody: Boolean 
         lastCx = cx; lastCy = cy; lastW = w; lastEulerY = face.headEulerAngleY; lastEulerZ = face.headEulerAngleZ
         _signal.value = FaceSignal(
             present = true, cx = cx, cy = cy, w = w, h = h, eyeOpen = eyeOpen, smile = smile, jawOpen = jaw,
-            eulerY = face.headEulerAngleY, eulerZ = face.headEulerAngleZ, motion = motionSmooth,
-            imageAspect = iw / ih, timestamp = now,
+            eulerX = face.headEulerAngleX, eulerY = face.headEulerAngleY, eulerZ = face.headEulerAngleZ, motion = motionSmooth,
+            imageAspect = iw / ih, timestamp = now, mirrored = mirrored,
+            signature = signature(face),
             faceOval = contour(face, FaceContour.FACE, iw, ih),
             leftEye = contour(face, FaceContour.LEFT_EYE, iw, ih),
             rightEye = contour(face, FaceContour.RIGHT_EYE, iw, ih)
         )
+    }
+
+    /** Face proportions in pixel space, only from near-frontal frames so head turns do not skew them. */
+    private fun signature(face: Face): FaceSignature? {
+        if (abs(face.headEulerAngleY) > 18f || abs(face.headEulerAngleX) > 18f) return null
+        val oval = face.getContour(FaceContour.FACE)?.points ?: return null
+        if (oval.size < 36) return null
+        val le = face.getContour(FaceContour.LEFT_EYE)?.points ?: return null
+        val re = face.getContour(FaceContour.RIGHT_EYE)?.points ?: return null
+        val mouth = face.getLandmark(FaceLandmark.MOUTH_BOTTOM)?.position ?: return null
+        fun d(ax: Float, ay: Float, bx: Float, by: Float) = hypot(ax - bx, ay - by)
+        val faceH = d(oval[0].x, oval[0].y, oval[18].x, oval[18].y)
+        val faceW = d(oval[9].x, oval[9].y, oval[27].x, oval[27].y)
+        if (faceW < 40f || faceH < 40f) return null
+        val lx = le.map { it.x }.average().toFloat(); val ly = le.map { it.y }.average().toFloat()
+        val rx = re.map { it.x }.average().toFloat(); val ry = re.map { it.y }.average().toFloat()
+        val eyeSpan = d(lx, ly, rx, ry) / faceW
+        val eyeMouth = d((lx + rx) / 2f, (ly + ry) / 2f, mouth.x, mouth.y) / faceH
+        return FaceSignature(faceH / faceW, eyeSpan, eyeMouth)
     }
 
     private fun contour(face: Face, type: Int, iw: Float, ih: Float): FloatArray? {
